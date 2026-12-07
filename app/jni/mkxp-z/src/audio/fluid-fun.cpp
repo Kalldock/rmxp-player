@@ -6,7 +6,10 @@
 
 #include "debugwriter.h"
 
-#if __LINUX__ || __ANDROID__
+#if __ANDROID__
+/* RMXP Player: packaged in the APK without version suffix */
+#define FLUID_LIB "libfluidsynth.so"
+#elif __LINUX__
 #define FLUID_LIB "libfluidsynth.so.3"
 #elif MKXPZ_BUILD_XCODE
 #define FLUID_LIB "@rpath/libfluidsynth.dylib"

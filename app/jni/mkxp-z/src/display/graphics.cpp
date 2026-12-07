@@ -1413,6 +1413,17 @@ void Graphics::resizeScreen(int width, int height) {
     if (p->integerScaleActive)
         p->rebuildIntegerScaleBuffer();
     
+    /* RMXP Player: recompute the letterbox for the new resolution right away.
+     * In fullscreen (and always on Android) the window keeps its size, so no
+     * resize event arrives that would do it; the picture stayed scaled for
+     * the old resolution (e.g. 480x320 games drawn cropped and too large). */
+    p->recalculateScreenSize(p->threadData);
+    p->updateScreenResoRatio(p->threadData);
+    {
+        SDL_Rect screen = {p->scOffset.x, p->scOffset.y, p->scSize.x, p->scSize.y};
+        p->threadData->ethread->notifyGameScreenChange(screen);
+    }
+    
     TEXFBO::allocEmpty(p->frozenScene, width, height);
     
     FloatRect screenRect(0, 0, width, height);

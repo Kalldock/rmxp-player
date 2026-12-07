@@ -45,6 +45,8 @@ clone SDL2_image "$SDL2_IMAGE_VERSION" https://github.com/libsdl-org/SDL_image
 clone SDL2_ttf   "$SDL2_TTF_VERSION"   https://github.com/libsdl-org/SDL_ttf --recurse-submodules --shallow-submodules
 clone SDL2_sound "$SDL2_SOUND_VERSION" https://github.com/icculus/SDL_sound
 clone openssl    "$OPENSSL_VERSION"    https://github.com/openssl/openssl
+# FluidSynth (MIDI music), needs its gcem submodule
+clone fluidsynth "$FLUIDSYNTH_VERSION" https://github.com/FluidSynth/fluidsynth --recurse-submodules --shallow-submodules
 # Ruby 3.1 (patched for mkxp-z)
 clone ruby       "$RUBY_VERSION_BRANCH" https://github.com/mkxp-z/ruby
 

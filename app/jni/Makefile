@@ -184,7 +184,7 @@ CONFIGURE := $(CONFIGURE_ENV) ./configure $(CONFIGURE_ARGS)
 CMAKE     := $(CONFIGURE_ENV) cmake .. $(CMAKE_ARGS)
 
 
-.PHONY: all init clean cpufeatures pixman iconv openal openssl ruby clean-pixman clean-iconv clean-openal clean-openssl clean-ruby
+.PHONY: all init clean cpufeatures pixman iconv openal fluidsynth openssl ruby clean-pixman clean-iconv clean-openal clean-fluidsynth clean-openssl clean-ruby
 
 default: all
 
@@ -273,12 +273,38 @@ clean-iconv:
 clean-openal:
 	-cd openal; rm -rf cmakebuild
 
+# -------------------- FluidSynth (MIDI) --------------------
+# RMXP Player: plays the .mid music of RPG Maker games. osal=cpp11 avoids
+# glib; every audio driver is off (mkxp-z only uses the synthesizer).
+FLUIDSYNTH_CONFIGURE_ARGS := \
+	-DBUILD_SHARED_LIBS=ON -DCMAKE_INSTALL_LIBDIR=lib \
+	-DCMAKE_PLATFORM_NO_VERSIONED_SONAME=ON \
+	-Dosal=cpp11 -Denable-openmp=off -Denable-threads=on \
+	-Denable-alsa=off -Denable-aufile=off -Denable-dbus=off -Denable-jack=off \
+	-Denable-ladspa=off -Denable-libinstpatch=off -Denable-libsndfile=off \
+	-Denable-midishare=off -Denable-network=off -Denable-oss=off \
+	-Denable-opensles=off -Denable-oboe=off -Denable-sdl2=off -Denable-sdl3=off \
+	-Denable-pulseaudio=off -Denable-pipewire=off -Denable-readline=off \
+	-Denable-systemd=off
+
+fluidsynth: init $(LIBDIR)/libfluidsynth.so
+
+$(LIBDIR)/libfluidsynth.so: fluidsynth/cmakebuild/Makefile
+	cd fluidsynth/cmakebuild; make -j$(NPROC); make install
+
+fluidsynth/cmakebuild/Makefile: fluidsynth/CMakeLists.txt
+	cd fluidsynth; mkdir -p cmakebuild; cd cmakebuild; \
+	$(CMAKE) $(FLUIDSYNTH_CONFIGURE_ARGS)
+
+clean-fluidsynth:
+	-cd fluidsynth; rm -rf cmakebuild
+
 clean-openssl:
 	-cd openssl; make clean; rm Makefile
 
 clean-ruby:
 	-cd ruby; make clean; rm Makefile; rm configure
 
-clean: clean-pixman clean-iconv clean-openal clean-openssl clean-ruby
+clean: clean-pixman clean-iconv clean-openal clean-fluidsynth clean-openssl clean-ruby
 
-all: pixman iconv openal openssl ruby
+all: pixman iconv openal fluidsynth openssl ruby

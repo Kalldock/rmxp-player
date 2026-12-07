@@ -25,6 +25,7 @@
 #include "util.h"
 
 #include <stdio.h>
+#include <SDL_keyboard.h>
 
 struct KbBindingData
 {
@@ -135,19 +136,77 @@ static void addAxisBinding(BDescVec &d, SDL_GameControllerAxis axis, AxisDir dir
 	d.push_back(desc);
 }
 
+/* RMXP Player: keyboard layout from the launcher config, e.g.
+ *   "keyBindings": { "C": ["Return", "Space", "Z"], "B": ["Escape", "X"], ... }
+ * Button names: Up Down Left Right A B C X Y Z L R; keys are SDL scancode
+ * names (SDL_GetScancodeName). Returns false if the config has none. */
+static bool configKbBindings(const Config &conf, BDescVec &d)
+{
+	if (!conf.raw.is_object())
+		return false;
+
+	const auto &root = conf.raw.as_object();
+	auto it = root.find("keyBindings");
+	if (it == root.end() || !it->second.is_object())
+		return false;
+
+	static const struct { const char *name; Input::ButtonCode code; } buttons[] =
+	{
+		{ "Down", Input::Down }, { "Left", Input::Left }, { "Right", Input::Right }, { "Up", Input::Up },
+		{ "A", Input::A }, { "B", Input::B }, { "C", Input::C },
+		{ "X", Input::X }, { "Y", Input::Y }, { "Z", Input::Z },
+		{ "L", Input::L }, { "R", Input::R }
+	};
+
+	const auto &map = it->second.as_object();
+	bool any = false;
+
+	for (const auto &b : buttons)
+	{
+		auto f = map.find(b.name);
+		if (f == map.end() || !f->second.is_array())
+			continue;
+
+		for (const auto &k : f->second.as_array())
+		{
+			if (!k.is_string())
+				continue;
+
+			SDL_Scancode sc = SDL_GetScancodeFromName(k.as_string().c_str());
+			if (sc == SDL_SCANCODE_UNKNOWN)
+				continue;
+
+			KbBindingData data = { sc, b.code };
+			data.add(d);
+			any = true;
+		}
+	}
+
+	return any;
+}
+
+static bool hasConfigKbBindings(const Config &conf)
+{
+	BDescVec tmp;
+	return configKbBindings(conf, tmp);
+}
+
 BDescVec genDefaultBindings(const Config &conf)
 {
 	BDescVec d;
 
-	for (size_t i = 0; i < defaultKbBindingsN; ++i)
-		defaultKbBindings[i].add(d);
+	if (!configKbBindings(conf, d))
+	{
+		for (size_t i = 0; i < defaultKbBindingsN; ++i)
+			defaultKbBindings[i].add(d);
 
-	if (conf.rgssVersion == 1)
-		for (size_t i = 0; i < defaultKbBindings1N; ++i)
-			defaultKbBindings1[i].add(d);
-	else
-		for (size_t i = 0; i < defaultKbBindings2N; ++i)
-			defaultKbBindings2[i].add(d);
+		if (conf.rgssVersion == 1)
+			for (size_t i = 0; i < defaultKbBindings1N; ++i)
+				defaultKbBindings1[i].add(d);
+		else
+			for (size_t i = 0; i < defaultKbBindings2N; ++i)
+				defaultKbBindings2[i].add(d);
+	}
 
 	for (size_t i = 0; i < defaultCtrlBindingsN; ++i)
 		defaultCtrlBindings[i].add(d);
@@ -305,6 +364,10 @@ static bool readBindings(BDescVec &out, const std::string &dir,
 BDescVec loadBindings(const Config &conf)
 {
 	BDescVec d;
+
+	/* A layout set in the launcher wins over bindings saved by the game */
+	if (hasConfigKbBindings(conf))
+		return genDefaultBindings(conf);
 
 	if (readBindings(d, conf.customDataPath, conf.rgssVersion))
 		return d;

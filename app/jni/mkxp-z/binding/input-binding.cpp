@@ -293,6 +293,16 @@ RB_METHOD(inputMouseInWindow) {
     return rb_bool_new(shState->input().mouseInWindow());
 }
 
+/* RMXP Player: live keyboard state (as a binary String indexed by SDL
+ * scancode), independent of Input.update. Windows' GetAsyncKeyState is
+ * live too, and some RGSS1 scenes read the keyboard without ever calling
+ * Input.update (e.g. keyboard name entry scripts). */
+RB_METHOD(inputLiveKeyStates) {
+    RB_UNUSED_PARAM;
+
+    return rb_str_new((const char *)EventThread::keyStates, SDL_NUM_SCANCODES);
+}
+
 RB_METHOD(inputRawKeyStates) {
     RB_UNUSED_PARAM;
     
@@ -591,6 +601,7 @@ void inputBindingInit() {
     _rb_define_module_function(module, "mouse_in_window?", inputMouseInWindow);
     
     _rb_define_module_function(module, "raw_key_states", inputRawKeyStates);
+    _rb_define_module_function(module, "live_key_states", inputLiveKeyStates);
     
     VALUE submod = rb_define_module_under(module, "Controller");
     _rb_define_module_function(submod, "connected?", inputControllerConnected);

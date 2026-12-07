@@ -78,6 +78,13 @@
       "refs": "heads",
       "match": "^mkxp-z-3\\.1\\.\\d+$",
       "note": "mkxp-z's patched Ruby"
+    },
+    "fluidsynth": {
+      "version": "v2.5.2",
+      "repo": "https://github.com/FluidSynth/fluidsynth",
+      "match": "^v2\\.\\d+\\.\\d+$",
+      "submodules": true,
+      "note": "RMXP Player: MIDI music (most RPG Maker XP games use .mid). Built with osal=cpp11 (no glib)."
     }
   },
   "android": {

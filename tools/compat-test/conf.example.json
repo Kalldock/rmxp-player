@@ -1,0 +1,59 @@
+{
+  "rgssVersion": 1,
+  "preloadScript": [
+    "../../app/src/main/assets/patches/ruby18.rb",
+    "../../app/src/main/assets/patches/float_props.rb",
+    "probe.rb"
+  ],
+  "RTP": [
+    "<fontpack: Ordner mit Fonts/PokemonDE.ttf>"
+  ],
+  "midiSoundFont": "../../app/src/main/assets/soundfonts/TimGM6mb.sf2",
+  "fullscreen": false,
+  "winResizable": false,
+  "vsync": false,
+  "printFPS": false,
+  "keyBindings": {
+    "Up": [
+      "Up"
+    ],
+    "Down": [
+      "Down"
+    ],
+    "Left": [
+      "Left"
+    ],
+    "Right": [
+      "Right"
+    ],
+    "C": [
+      "Return",
+      "Space",
+      "Z",
+      "Keypad Enter"
+    ],
+    "B": [
+      "Escape",
+      "X"
+    ],
+    "A": [
+      "Left Shift",
+      "Right Shift"
+    ],
+    "X": [
+      "A"
+    ],
+    "Y": [
+      "S"
+    ],
+    "Z": [
+      "D"
+    ],
+    "L": [
+      "Q"
+    ],
+    "R": [
+      "W"
+    ]
+  }
+}

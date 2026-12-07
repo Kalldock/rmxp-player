@@ -290,6 +290,14 @@ public class MainActivity extends SDLActivity
                 else if (new File(base, "Graphics").isDirectory())
                     rtp.put(base.getAbsolutePath());
             }
+
+            // RMXP Player: compatibility fixes (exact float props, Ruby 1.8,
+            // loose fonts, MIDI soundfont, keyboard layout)
+            com.hatkid.mkxpz.compat.RmxpCompat.apply(this, new File(path), id, rgss > 0 ? rgss : 1,
+                conf, preload, rtp);
+            if (preload.length() > 0)
+                conf.put("preloadScript", preload);
+
             if (rtp.length() > 0)
                 conf.put("RTP", rtp);
 
