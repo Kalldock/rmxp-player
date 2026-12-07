@@ -20,6 +20,7 @@
 */
 
 #include <signal.h>
+#include <locale.h>
 #include "audio/audio.h"
 #include "filesystem/filesystem.h"
 #include "display/graphics.h"
@@ -1131,6 +1132,19 @@ static void mriBindingExecute() {
     char **argv = 0;
     ruby_sysinit(&argc, &argv);
     
+#ifdef __ANDROID__
+    /* RMXP Player: Android apps run in the "C" locale, so Ruby takes
+     * US-ASCII as locale/filesystem encoding. A game folder with non-ASCII
+     * characters (e.g. "Pokémon Feuergrün") then needs a transcoder while
+     * Ruby starts up; loading that transcoder converts the path again and
+     * Ruby recurses until the stack overflows (SIGSEGV in
+     * rb_econv_open <-> rb_str_conv_enc_opts). Use UTF-8 like the rest of
+     * Android does. */
+    setenv("LANG", "C.UTF-8", 1);
+    setenv("LC_ALL", "C.UTF-8", 1);
+    setlocale(LC_ALL, "C.UTF-8");
+#endif
+
 #ifdef __ANDROID__
     /* RMXP Player: keep Android's crash handler (debuggerd) for SIGSEGV and
      * SIGBUS. Ruby replaces it and exits quietly, so a crash leaves no
