@@ -208,6 +208,7 @@ public class LauncherActivity extends Activity
         mDrawer.addItem(R.drawable.ic_settings, getString(R.string.settings), this::showSettings);
         // RMXP Player: keyboard layout for USB/Bluetooth keyboards
         mDrawer.addItem(R.drawable.ic_settings, "Tastatur-Belegung", () -> com.hatkid.mkxpz.compat.KeyLayoutDialog.show(this));
+        mDrawer.addItem(R.drawable.ic_settings, "Kompatibilität", () -> com.hatkid.mkxpz.compat.CompatSettings.show(this));
         mDrawer.addItem(R.drawable.ic_info, getString(R.string.about), this::showAbout);
     }
 

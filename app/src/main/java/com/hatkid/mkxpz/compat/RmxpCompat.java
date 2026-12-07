@@ -38,13 +38,14 @@ public final class RmxpCompat
         // 1. Sprite/Plane zoom & angle read back exactly as assigned (RGSS
         //    behaviour). Without it Feuergrün's battles hang after the first
         //    message (HP/EXP bar animation never "arrives").
-        File f = extractAsset(ctx, "patches/float_props.rb", "patch_float_props.rb", false);
+        File f = CompatSettings.on(ctx, CompatSettings.FLOAT)
+            ? extractAsset(ctx, "patches/float_props.rb", "patch_float_props.rb", false) : null;
         if (f != null)
             preload.put(f.getAbsolutePath());
 
         // 2. Ruby 1.8 semantics XP scripts rely on (Array#to_s == join, ...).
         //    Feuergrün: player name would become ["m", "a", "x"].
-        if (rgss <= 1) {
+        if (rgss <= 1 && CompatSettings.on(ctx, CompatSettings.RUBY18)) {
             f = extractAsset(ctx, "patches/ruby18.rb", "patch_ruby18.rb", false);
             if (f != null)
                 preload.put(f.getAbsolutePath());
@@ -53,14 +54,14 @@ public final class RmxpCompat
         // 3. Fonts that the game ships loose in its folder (on Windows they
         //    had to be installed by hand, e.g. Feuergrün's PokemonDE.ttf) are
         //    offered to the engine through an extra search path.
-        File fontPack = looseFonts(ctx, gameDir, gameId);
+        File fontPack = CompatSettings.on(ctx, CompatSettings.FONTS) ? looseFonts(ctx, gameDir, gameId) : null;
         if (fontPack != null)
             rtp.put(fontPack.getAbsolutePath());
 
         // 4. MIDI music: most XP games use .mid files. Bundled General MIDI
         //    soundfont (TimGM6mb, GPL) unless the user chose another one.
         try {
-            File sf = soundFont(ctx);
+            File sf = CompatSettings.on(ctx, CompatSettings.MIDI) ? soundFont(ctx) : null;
             if (sf != null && !conf.has("midiSoundFont"))
                 conf.put("midiSoundFont", sf.getAbsolutePath());
         } catch (Exception e) {

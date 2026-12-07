@@ -50,7 +50,7 @@ public final class CrashReport
             File f = liveLog(ctx);
             f.delete();
             Runtime.getRuntime().exec(new String[] {
-                "logcat", "-v", "time", "-f", f.getAbsolutePath(),
+                "logcat", "-b", "main,system,crash", "-v", "time", "-f", f.getAbsolutePath(),
                 "--pid=" + android.os.Process.myPid()});
         } catch (Exception e) {
             Log.w(TAG, "cannot start game log", e);
@@ -76,10 +76,15 @@ public final class CrashReport
                     continue;
                 newest = Math.max(newest, e.getTimestamp());
                 int r = e.getReason();
-                if (crash == null && (r == ApplicationExitInfo.REASON_CRASH
-                        || r == ApplicationExitInfo.REASON_CRASH_NATIVE
-                        || r == ApplicationExitInfo.REASON_ANR
-                        || r == ApplicationExitInfo.REASON_INITIALIZATION_FAILURE))
+                // a normal quit ends with System.exit(0) or by the user
+                boolean normal = (r == ApplicationExitInfo.REASON_EXIT_SELF && e.getStatus() == 0)
+                    || r == ApplicationExitInfo.REASON_USER_REQUESTED
+                    || r == ApplicationExitInfo.REASON_USER_STOPPED
+                    || r == ApplicationExitInfo.REASON_PACKAGE_UPDATED
+                    || r == ApplicationExitInfo.REASON_OTHER
+                    || r == ApplicationExitInfo.REASON_LOW_MEMORY
+                    || r == ApplicationExitInfo.REASON_FREEZER;
+                if (crash == null && !normal)
                     crash = e;
             }
             if (newest != seen)
@@ -108,6 +113,8 @@ public final class CrashReport
             case ApplicationExitInfo.REASON_CRASH_NATIVE: return "Absturz in der Engine (nativer Fehler).";
             case ApplicationExitInfo.REASON_CRASH: return "Absturz im App-Code (Java-Fehler).";
             case ApplicationExitInfo.REASON_ANR: return "Das Spiel hat nicht mehr reagiert.";
+            case ApplicationExitInfo.REASON_SIGNALED: return "Das Spiel wurde vom System beendet (Signal).";
+            case ApplicationExitInfo.REASON_EXIT_SELF: return "Die Engine hat sich mit einem Fehlercode beendet.";
             default: return "Das Spiel konnte nicht gestartet werden.";
         }
     }
@@ -123,16 +130,18 @@ public final class CrashReport
                 + "Zeit: " + stamp + "\nGrund: " + info.getReason() + " / " + info.getDescription()
                 + "\nStatus: " + info.getStatus() + "\n\n";
             os.write(head.getBytes("UTF-8"));
-            // Java crash: stack trace; ANR: thread dump. (Native: protobuf, skipped)
-            if (info.getReason() != ApplicationExitInfo.REASON_CRASH_NATIVE) {
-                try (InputStream in = info.getTraceInputStream()) {
-                    if (in != null) {
-                        os.write("--- Trace ---\n".getBytes("UTF-8"));
+            // Java crash: stack trace; ANR: thread dump; native crash: tombstone
+            // (protobuf; its readable strings contain the backtrace)
+            try (InputStream in = info.getTraceInputStream()) {
+                if (in != null) {
+                    os.write("--- Trace ---\n".getBytes("UTF-8"));
+                    if (info.getReason() == ApplicationExitInfo.REASON_CRASH_NATIVE)
+                        printableStrings(in, os);
+                    else
                         copy(in, os);
-                        os.write("\n".getBytes("UTF-8"));
-                    }
-                } catch (Exception ignored) {}
-            }
+                    os.write("\n".getBytes("UTF-8"));
+                }
+            } catch (Exception ignored) {}
             File log = liveLog(ctx);
             if (log.isFile()) {
                 os.write("--- Log des Spielprozesses ---\n".getBytes("UTF-8"));
@@ -160,6 +169,30 @@ public final class CrashReport
         } catch (Exception e) {
             android.widget.Toast.makeText(a, f.getAbsolutePath(), android.widget.Toast.LENGTH_LONG).show();
         }
+    }
+
+    /** Like the Unix "strings" tool: runs of at least 4 printable bytes. */
+    private static void printableStrings(InputStream in, OutputStream out) throws java.io.IOException
+    {
+        byte[] buf = new byte[65536];
+        java.io.ByteArrayOutputStream cur = new java.io.ByteArrayOutputStream();
+        int r;
+        while ((r = in.read(buf)) > 0) {
+            for (int i = 0; i < r; i++) {
+                int b = buf[i] & 0xFF;
+                if (b >= 0x20 && b < 0x7F) {
+                    cur.write(b);
+                } else {
+                    if (cur.size() >= 4) {
+                        cur.writeTo(out);
+                        out.write('\n');
+                    }
+                    cur.reset();
+                }
+            }
+        }
+        if (cur.size() >= 4)
+            cur.writeTo(out);
     }
 
     private static void copy(InputStream in, OutputStream out) throws java.io.IOException
