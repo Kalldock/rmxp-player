@@ -1694,6 +1694,28 @@ void Bitmap::drawText(const IntRect &rect, const char *str, int align)
     }
     else
     {
+        /* RMXP Player: every overlapping draw_text used to re-upload the
+         * glyphs into the one shared texture that the previous draw was still
+         * sampling. On Mali/Adreno that stalls the CPU until the GPU is idle,
+         * so outlined message text (5 draws per character) took seconds.
+         * Use a small ring of textures, fully re-specified each time
+         * (orphaning instead of glTexSubImage), so nothing has to wait. */
+        static TEX::ID txtRing[16];
+        static bool txtRingInit = false;
+        static unsigned txtRingPos = 0;
+        if (!txtRingInit)
+        {
+            for (int i = 0; i < 16; ++i)
+            {
+                txtRing[i] = TEX::gen();
+                TEX::bind(txtRing[i]);
+                TEX::setRepeat(false);
+                TEX::setSmooth(true);
+            }
+            txtRingInit = true;
+        }
+        gpTexSize = Vec2i(txtSurf->w, txtSurf->h);
+
         /* Aquire a partial copy of the destination
          * buffer we're about to render to */
         TEXFBO &gpTex2 = shState->gpTexFBO(posRect.w, posRect.h);
@@ -1715,9 +1737,8 @@ void Bitmap::drawText(const IntRect &rect, const char *str, int align)
         shader.setSubRect(bltRect);
         shader.setOpacity(txtAlpha);
         
-        shState->bindTex();
-        TEX::uploadSubImage(0, 0, txtSurf->w, txtSurf->h, txtSurf->pixels, GL_RGBA);
-        TEX::setSmooth(true);
+        TEX::bind(txtRing[txtRingPos++ % 16]);
+        TEX::uploadImage(txtSurf->w, txtSurf->h, txtSurf->pixels, GL_RGBA);
         
         Quad &quad = shState->gpQuad();
         quad.setTexRect(FloatRect(0, 0, txtSurf->w, txtSurf->h));
