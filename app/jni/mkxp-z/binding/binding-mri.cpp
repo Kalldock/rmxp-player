@@ -1221,6 +1221,23 @@ static void mriBindingExecute() {
     
     VALUE lpaths = rb_gv_get(":");
     rb_ary_clear(lpaths);
+
+#ifdef __ANDROID__
+    /* RMXP Player: load the common transcoders now, while $: is still
+     * empty. Loading one later searches $:, and a load path with non-ASCII
+     * characters (game folder "Pokémon Feuergrün") can need a transcoder
+     * itself -> endless rb_econv_open <-> rb_str_conv_enc_opts recursion. */
+    {
+        int state = 0;
+        rb_eval_string_protect(
+            "%w[US-ASCII ISO-8859-1 Windows-1252 Shift_JIS UTF-16LE UTF-16BE].each { |e| "
+            "  [['UTF-8', e], [e, 'UTF-8']].each { |a, b| "
+            "    begin; Encoding::Converter.new(a, b); rescue Exception; end } }",
+            &state);
+        if (state)
+            rb_set_errinfo(Qnil);
+    }
+#endif
     
 #if defined(MKXPZ_BUILD_XCODE) && RAPI_MAJOR >= 2
     std::string resPath = mkxp_fs::getResourcePath();

@@ -68,7 +68,23 @@ public final class RmxpCompat
             Log.w(TAG, "soundfont", e);
         }
 
-        // 5. Keyboard layout (USB/Bluetooth keyboards)
+        // 5. Ruby's load path: mkxp-z puts the game folder there. A folder
+        //    name with non-ASCII characters ("Pokémon Feuergrün") made Ruby
+        //    recurse endlessly while loading a transcoder (crash at start).
+        //    RPG Maker XP games don't require files from their folder, so an
+        //    ASCII-only path is used instead.
+        try {
+            String gp = gameDir.getAbsolutePath();
+            boolean ascii = true;
+            for (int i = 0; i < gp.length(); i++)
+                if (gp.charAt(i) > 0x7E) { ascii = false; break; }
+            if (!ascii && !conf.has("rubyLoadpath"))
+                conf.put("rubyLoadpath", new JSONArray().put(AppPaths.runtime(ctx).getAbsolutePath()));
+        } catch (Exception e) {
+            Log.w(TAG, "rubyLoadpath", e);
+        }
+
+        // 6. Keyboard layout (USB/Bluetooth keyboards)
         try {
             conf.put("keyBindings", KeyLayout.toJson(ctx));
         } catch (Exception e) {
