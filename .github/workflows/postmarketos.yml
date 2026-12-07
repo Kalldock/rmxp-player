@@ -11,18 +11,7 @@ on:
         type: string
         required: false
         default: ''
-  push:
-    branches: [main]
-    paths:
-      - 'app/jni/mkxp-z/**'
-      - 'app/src/main/assets/**'
-      - 'platforms/CMakeLists.txt'
-      - 'platforms/cmake/**'
-      - 'platforms/ruby-ext.py'
-      - 'deps.json'
-      - 'platforms/linux/**'
-      - 'platforms/postmarketos/**'
-      - '.github/workflows/postmarketos.yml'
+  # RMXP Player: nur manuell/bei Releases (spart Bauzeit)
 
 permissions:
   contents: read

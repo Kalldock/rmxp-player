@@ -26,9 +26,18 @@ clone libtheora  "$LIBTHEORA_VERSION"  https://github.com/xiph/theora
 # GNU libiconv (release tarball contains the generated configure script)
 if [[ ! -d "libiconv" ]]; then
   echo "Downloading libiconv ($LIBICONV_VERSION)..."
-  for mirror in https://ftp.gnu.org/pub/gnu/libiconv https://ftpmirror.gnu.org/libiconv; do
-    if wget -q "$mirror/libiconv-$LIBICONV_VERSION.tar.gz"; then break; fi
+  # RMXP Player: several mirrors with retries (ftp.gnu.org is sometimes down)
+  ok=0
+  for attempt in 1 2 3; do
+    for mirror in https://ftpmirror.gnu.org/libiconv https://ftp.gnu.org/pub/gnu/libiconv \
+                  https://mirrors.kernel.org/gnu/libiconv https://ftp.fau.de/gnu/libiconv \
+                  https://mirror.netcologne.de/gnu/libiconv; do
+      if wget -q --timeout=30 --tries=2 "$mirror/libiconv-$LIBICONV_VERSION.tar.gz"; then ok=1; break 2; fi
+      rm -f "libiconv-$LIBICONV_VERSION.tar.gz"
+    done
+    sleep 10
   done
+  [ "$ok" = 1 ] || { echo "libiconv download failed"; exit 1; }
   tar -xzf "libiconv-$LIBICONV_VERSION.tar.gz"
   mv "libiconv-$LIBICONV_VERSION" libiconv
   rm -f "libiconv-$LIBICONV_VERSION.tar.gz"
