@@ -72,6 +72,15 @@ public:
 	};
 
 	static uint8_t keyStates[SDL_NUM_SCANCODES];
+
+	/* RMXP Player: ring buffer of key presses (scancode | 0x8000 if Shift
+	 * was held). On-screen keyboards press and release a key within one
+	 * event batch, so polling keyStates misses them; games that read the
+	 * keyboard via Win32API (name entry) get them from here instead. */
+	enum { KEY_PRESS_LOG_SIZE = 256 };
+	static uint16_t keyPressLog[KEY_PRESS_LOG_SIZE];
+	static SDL_atomic_t keyPressLogWrite;
+	static void logKeyPress(SDL_Scancode sc);
     static ControllerState controllerState;
 	static MouseState mouseState;
 	static TouchState touchState;

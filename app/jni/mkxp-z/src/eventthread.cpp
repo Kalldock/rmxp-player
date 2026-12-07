@@ -87,6 +87,17 @@ static void initALCFunctions(ALCdevice *alcDev)
 #define HAVE_ALC_DEVICE_PAUSE alc.DevicePause
 
 uint8_t EventThread::keyStates[];
+uint16_t EventThread::keyPressLog[EventThread::KEY_PRESS_LOG_SIZE];
+SDL_atomic_t EventThread::keyPressLogWrite;
+
+void EventThread::logKeyPress(SDL_Scancode sc)
+{
+	bool shift = keyStates[SDL_SCANCODE_LSHIFT] || keyStates[SDL_SCANCODE_RSHIFT];
+	int w = SDL_AtomicGet(&keyPressLogWrite);
+	keyPressLog[w % KEY_PRESS_LOG_SIZE] = (uint16_t)((sc & 0x7FFF) | (shift ? 0x8000 : 0));
+	SDL_MemoryBarrierRelease();
+	SDL_AtomicSet(&keyPressLogWrite, w + 1);
+}
 EventThread::ControllerState EventThread::controllerState;
 EventThread::MouseState EventThread::mouseState;
 EventThread::TouchState EventThread::touchState;
@@ -384,6 +395,9 @@ void EventThread::process(RGSSThreadData &rtData)
 
 					break;
 				}
+
+				if (!event.key.repeat)
+					logKeyPress(event.key.keysym.scancode);
 
 				keyStates[event.key.keysym.scancode] = true;
 

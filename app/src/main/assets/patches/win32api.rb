@@ -40,16 +40,54 @@ class Win32API
   @@async_last = {}
 
   LIVE_KEYS = Input.respond_to?(:live_key_states)
+  KEY_EVENTS = Input.respond_to?(:key_press_events)
+  MODIFIER_SCANCODES = (224..231).to_a
+  SHIFT_VKS = [0x10, 0xA0, 0xA1]
+
+  # Presses from on-screen keyboards: they press and release a key at once,
+  # so the live state never shows them. They are queued and handed to the
+  # game one per frame ("pressed since the last call" bit of GetAsyncKeyState).
+  @@vqueue = []
+  @@vcur = nil          # [scancode, shift] of the press shown this frame
+  @@vcur_used = {}
+  @@last_query = -100
+  @@last_letter_poll = -100
+  @@soft_keyboard = false
+
+  def self.frame
+    Graphics.frame_count rescue 0
+  end
 
   # Keyboard state, refreshed once per frame. Uses the live state when the
   # engine offers it (works even in scenes that never call Input.update).
   def self.raw_keys
-    f = (Graphics.frame_count rescue 0)
+    f = frame
     if @@key_cache.nil? || f != @@key_cache_frame
       @@key_cache = if LIVE_KEYS
         Input.live_key_states.bytes.map { |b| b != 0 }
       else
         (Input.raw_key_states rescue nil) || []
+      end
+      if KEY_EVENTS
+        events = Input.key_press_events
+        if f - @@key_cache_frame > 5
+          # nobody read the keyboard this way recently: old presses don't count
+          @@vqueue.clear
+        else
+          events.each do |sc, sh|
+            next if MODIFIER_SCANCODES.include?(sc)
+            next if @@key_cache[sc]   # still held: the live state reports it
+            @@vqueue << [sc, sh, f]
+          end
+        end
+        @@vqueue.shift while @@vqueue.size > 64
+        @@vcur = nil
+        @@vcur_used = {}
+        while (e = @@vqueue.shift)
+          next if f - e[2] > 40       # too old (about a second)
+          @@vcur = e
+          break
+        end
       end
       @@key_cache_frame = f
     end
@@ -66,20 +104,58 @@ class Win32API
     codes = VK_TO_SCANCODES[vk]
     return false unless codes
     keys = raw_keys
-    codes.any? { |c| keys[c] }
+    return true if codes.any? { |c| keys[c] }
+    # Shift for an upper-case character typed on the on-screen keyboard
+    SHIFT_VKS.include?(vk) && @@vcur && @@vcur[1]
+  end
+
+  # Press of this key from the queue (on-screen keyboard), once per frame
+  def self.virtual_press?(vk)
+    raw_keys
+    return false unless @@vcur && !@@vcur_used[vk]
+    codes = VK_TO_SCANCODES[vk.to_i & 0xFF]
+    return false unless codes && codes.include?(@@vcur[0])
+    @@vcur_used[vk] = true
+  end
+
+  def self.note_query(vk)
+    f = frame
+    @@last_query = f
+    @@last_letter_poll = f if vk >= 0x41 && vk <= 0x5A
+  end
+
+  # Opens the on-screen keyboard while the game reads letters directly
+  # (e.g. a name entry), closes it again afterwards. Called every frame.
+  def self.update_soft_keyboard
+    f = frame
+    if !@@soft_keyboard && f - @@last_letter_poll <= 2
+      @@soft_keyboard = true
+      (Input.text_input = true) rescue nil
+    elsif @@soft_keyboard && f - @@last_letter_poll > 20
+      @@soft_keyboard = false
+      (Input.text_input = false) rescue nil
+      (Input.gets) rescue nil
+    end
   end
 
   # Windows returns a SHORT that is sign-extended into the 32 bit result:
   # key down = -32768 (0x8000), plus bit 0 when it went down since the last call
   def self.async_key_state(vk)
+    vk = vk.to_i & 0xFF
+    note_query(vk)
     down = vk_down?(vk)
     was = @@async_last[vk]
     @@async_last[vk] = down
-    return 0 unless down
-    was ? -32768 : -32767
+    if down
+      was && !virtual_press?(vk) ? -32768 : -32767
+    else
+      virtual_press?(vk) ? 1 : 0
+    end
   end
 
   def self.key_state(vk)
+    vk = vk.to_i & 0xFF
+    note_query(vk)
     vk_down?(vk) ? -32768 : 0
   end
 
@@ -182,5 +258,16 @@ class Win32API
       {}
     end
     (INI_CACHE[path][section.downcase] || {})[key.downcase]
+  end
+end
+
+# RMXP Player: keep the on-screen keyboard in step with the game
+module Graphics
+  class << self
+    alias_method :__rmxpp_kb_update, :update
+    def update(*args)
+      __rmxpp_kb_update(*args)
+      Win32API.update_soft_keyboard
+    end
   end
 end

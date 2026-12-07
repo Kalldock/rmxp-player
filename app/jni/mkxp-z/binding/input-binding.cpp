@@ -303,6 +303,28 @@ RB_METHOD(inputLiveKeyStates) {
     return rb_str_new((const char *)EventThread::keyStates, SDL_NUM_SCANCODES);
 }
 
+/* RMXP Player: key presses since the last call, as an Array of
+ * [scancode, shift_held] pairs (oldest first). Catches presses that were
+ * released before the game looked (on-screen keyboards). */
+RB_METHOD(inputKeyPressEvents) {
+    RB_UNUSED_PARAM;
+
+    static int readPos = 0;
+    int w = SDL_AtomicGet(&EventThread::keyPressLogWrite);
+    SDL_MemoryBarrierAcquire();
+
+    if (w - readPos > EventThread::KEY_PRESS_LOG_SIZE)
+        readPos = w - EventThread::KEY_PRESS_LOG_SIZE;
+
+    VALUE ret = rb_ary_new();
+    for (; readPos < w; ++readPos) {
+        uint16_t e = EventThread::keyPressLog[readPos % EventThread::KEY_PRESS_LOG_SIZE];
+        rb_ary_push(ret, rb_ary_new3(2, INT2FIX(e & 0x7FFF), rb_bool_new(e & 0x8000)));
+    }
+
+    return ret;
+}
+
 RB_METHOD(inputRawKeyStates) {
     RB_UNUSED_PARAM;
     
@@ -602,6 +624,7 @@ void inputBindingInit() {
     
     _rb_define_module_function(module, "raw_key_states", inputRawKeyStates);
     _rb_define_module_function(module, "live_key_states", inputLiveKeyStates);
+    _rb_define_module_function(module, "key_press_events", inputKeyPressEvents);
     
     VALUE submod = rb_define_module_under(module, "Controller");
     _rb_define_module_function(submod, "connected?", inputControllerConnected);

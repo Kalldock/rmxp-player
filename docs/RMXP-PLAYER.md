@@ -26,7 +26,8 @@ Ruby 1.8 ist nicht nachgebaut. Die für XP-Spiele relevanten Unterschiede gleich
 | Datei | Zweck |
 |---|---|
 | `assets/patches/win32api.rb` | `GetAsyncKeyState`/`GetKeyState`/`GetKeyboardState` liefern den echten Tastaturzustand (vorher immer 0). `SetWindowPos`/`MoveWindow` mit neuer Größe → `Graphics.resize_screen` |
-| `mkxp-z/binding/input-binding.cpp` | Neu: `Input.live_key_states` – Tastenzustand auch in Szenen ohne `Input.update` |
+| `mkxp-z/binding/input-binding.cpp` | Neu: `Input.live_key_states` (Tastenzustand auch ohne `Input.update`) und `Input.key_press_events` (Tastendrücke seit dem letzten Aufruf) |
+| `mkxp-z/src/eventthread.*` | Protokoll der Tastendrücke (Ringpuffer), damit Bildschirmtastaturen nicht verloren gehen |
 | `assets/patches/float_props.rb` | `Sprite#zoom_x/zoom_y/angle`, `Plane#zoom_*` geben exakt den zugewiesenen Wert zurück (RGSS: double, mkxp-z: float) |
 | `assets/patches/ruby18.rb` | Ruby-1.8-Verhalten: `Array#to_s` = `join`, `Hash#index`, `Array#nitems/choice/indexes`, `Object#type`, `require "jcode"` |
 | `mkxp-z/src/input/keybindings.cpp` | Tastenbelegung aus der Launcher-Konfiguration (`"keyBindings"`) |
@@ -41,6 +42,16 @@ Ruby 1.8 ist nicht nachgebaut. Die für XP-Spiele relevanten Unterschiede gleich
 Der Spielordner wird nie verändert. Schriften, die ein Spiel lose mitliefert
 (unter Windows musste man sie installieren, z. B. `PokemonDE.ttf`), werden in
 einen eigenen Laufzeitordner kopiert und als zusätzlicher Suchpfad eingebunden.
+
+### Bildschirmtastatur (Handy ohne Tastatur)
+
+Fragt ein Spiel Buchstaben direkt über Win32API ab (z. B. die Namenseingabe
+in Feuergrün), öffnet sich automatisch die Android-Bildschirmtastatur und
+schließt sich danach wieder. Ihre Tastendrücke kommen sonst zu schnell
+(gedrückt und losgelassen im selben Moment) und würden verloren gehen. Sie
+werden deshalb gepuffert und dem Spiel einzeln übergeben, Großbuchstaben
+mit Shift. Getestet auf Linux mit simulierten Sofort-Tastendrücken (auch
+mehrere pro Bild, Rücktaste, Enter). Auf einem echten Handy noch nicht getestet.
 
 ### Standard-Tastenbelegung
 
