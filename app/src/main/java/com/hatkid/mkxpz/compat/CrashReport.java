@@ -43,9 +43,26 @@ public final class CrashReport
         return new File(AppPaths.runtime(ctx), "game_live.log");
     }
 
+    static File stderrLog(Context ctx)
+    {
+        return new File(AppPaths.runtime(ctx), "game_stderr.log");
+    }
+
+    // keeps the redirected stderr open for the life of the process
+    private static FileOutputStream sStderr;
+
     /** Called in the game process before the engine starts. */
     public static void startGameLog(Context ctx)
     {
+        // Native stderr/stdout into a file: Ruby prints its crash report
+        // ("[BUG] Segmentation fault", Ruby and C backtrace) there
+        try {
+            sStderr = new FileOutputStream(stderrLog(ctx));
+            android.system.Os.dup2(sStderr.getFD(), 2);
+            android.system.Os.dup2(sStderr.getFD(), 1);
+        } catch (Throwable t) {
+            Log.w(TAG, "cannot redirect stderr", t);
+        }
         try {
             File f = liveLog(ctx);
             f.delete();
@@ -142,6 +159,23 @@ public final class CrashReport
                     os.write("\n".getBytes("UTF-8"));
                 }
             } catch (Exception ignored) {}
+            File err = stderrLog(ctx);
+            if (err.isFile() && err.length() > 0) {
+                os.write("--- Ausgabe der Engine (stderr) ---\n".getBytes("UTF-8"));
+                try (InputStream in = new java.io.FileInputStream(err)) {
+                    copy(in, os);
+                }
+                os.write("\n".getBytes("UTF-8"));
+            }
+            File[] confs = AppPaths.runtime(ctx).listFiles((d, n) -> n.startsWith("launch_") && n.endsWith(".json"));
+            if (confs != null)
+                for (File c : confs) {
+                    os.write(("--- " + c.getName() + " ---\n").getBytes("UTF-8"));
+                    try (InputStream in = new java.io.FileInputStream(c)) {
+                        copy(in, os);
+                    }
+                    os.write("\n".getBytes("UTF-8"));
+                }
             File log = liveLog(ctx);
             if (log.isFile()) {
                 os.write("--- Log des Spielprozesses ---\n".getBytes("UTF-8"));

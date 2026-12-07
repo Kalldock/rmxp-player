@@ -22,6 +22,7 @@
 #ifndef SHAREDMIDISTATE_H
 #define SHAREDMIDISTATE_H
 
+#include <string.h>
 #include "config.h"
 #include "debugwriter.h"
 #include "fluid-fun.h"
@@ -81,14 +82,29 @@ struct SharedMidiState
 		if (!HAVE_FLUID)
 			return;
 
+		/* RMXP Player: log every step, so a crash in FluidSynth can be
+		 * located from the device log; give up on MIDI instead of using
+		 * a synth that could not be created */
+		Debug() << "MIDI: FluidSynth loaded, soundfont:" << soundFont;
 		flSettings = fluid.new_settings();
+		if (!flSettings) {
+			Debug() << "MIDI: new_fluid_settings failed, MIDI disabled";
+			memset(&fluid, 0, sizeof(fluid));
+			return;
+		}
 		fluid.settings_setnum(flSettings, "synth.gain", 1.0f);
 		fluid.settings_setnum(flSettings, "synth.sample-rate", SYNTH_SAMPLERATE);
 		fluid.settings_setint(flSettings, "synth.chorus.active", conf.midi.chorus);
 		fluid.settings_setint(flSettings, "synth.reverb.active", conf.midi.reverb);
 
-		for (size_t i = 0; i < SYNTH_INIT_COUNT; ++i)
-			addSynth(false);
+		for (size_t i = 0; i < SYNTH_INIT_COUNT; ++i) {
+			if (!addSynth(false)) {
+				Debug() << "MIDI: new_fluid_synth failed, MIDI disabled";
+				memset(&fluid, 0, sizeof(fluid));
+				return;
+			}
+		}
+		Debug() << "MIDI: ready";
 	}
 
 	fluid_synth_t *allocateSynth()
@@ -132,10 +148,16 @@ struct SharedMidiState
 private:
 	fluid_synth_t *addSynth(bool usedNow)
 	{
+		Debug() << "MIDI: creating synth";
 		fluid_synth_t *syn = fluid.new_synth(flSettings);
+		if (!syn)
+			return 0;
 
-		if (!soundFont.empty())
-			fluid.synth_sfload(syn, soundFont.c_str(), 1);
+		if (!soundFont.empty()) {
+			Debug() << "MIDI: loading soundfont";
+			int id = fluid.synth_sfload(syn, soundFont.c_str(), 1);
+			Debug() << "MIDI: soundfont id" << id;
+		}
 		else
 			Debug() << "Warning: No soundfont specified, sound might be mute";
 
