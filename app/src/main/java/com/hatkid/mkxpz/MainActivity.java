@@ -127,6 +127,9 @@ public class MainActivity extends SDLActivity
     @Override
     protected void onCreate(Bundle savedInstanceState)
     {
+        // RMXP Player: mirror this process' log to a file (crash reports)
+        com.hatkid.mkxpz.compat.CrashReport.startGameLog(this);
+
         // Everything the native side reads at startup must be ready before
         // SDLActivity.onCreate() (which loads the libraries).
         prepareLaunch(getIntent());

@@ -94,6 +94,8 @@ public class LauncherActivity extends Activity
     {
         super.onResume();
         refresh();
+        // RMXP Player: did the game process crash? Offer a report.
+        com.hatkid.mkxpz.compat.CrashReport.checkLastGameExit(this);
     }
 
     @Override
