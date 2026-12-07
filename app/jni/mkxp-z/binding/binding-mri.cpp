@@ -19,6 +19,7 @@
 ** along with mkxp.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+#include <signal.h>
 #include "audio/audio.h"
 #include "filesystem/filesystem.h"
 #include "display/graphics.h"
@@ -1130,6 +1131,15 @@ static void mriBindingExecute() {
     char **argv = 0;
     ruby_sysinit(&argc, &argv);
     
+#ifdef __ANDROID__
+    /* RMXP Player: keep Android's crash handler (debuggerd) for SIGSEGV and
+     * SIGBUS. Ruby replaces it and exits quietly, so a crash leaves no
+     * tombstone/backtrace in the system crash report. */
+    struct sigaction rmxppSegv, rmxppBus;
+    sigaction(SIGSEGV, NULL, &rmxppSegv);
+    sigaction(SIGBUS, NULL, &rmxppBus);
+#endif
+
     RUBY_INIT_STACK;
     ruby_init();
     
@@ -1169,6 +1179,10 @@ static void mriBindingExecute() {
         shState->rtData().rqTermAck.set();
         return;
     }
+#ifdef __ANDROID__
+    sigaction(SIGSEGV, &rmxppSegv, NULL);
+    sigaction(SIGBUS, &rmxppBus, NULL);
+#endif
     rb_enc_set_default_internal(rb_enc_from_encoding(rb_utf8_encoding()));
     rb_enc_set_default_external(rb_enc_from_encoding(rb_utf8_encoding()));
 #else

@@ -495,7 +495,15 @@ int main(int argc, char *argv[])
 #endif
 
 	// Start RGSS thread
+#ifdef __ANDROID__
+	/* RMXP Player: Android gives new threads only 1 MB of stack (desktop
+	 * Linux: 8 MB). Large RPG Maker games overflow that in the Ruby thread
+	 * (crash with SIGSEGV right after start, e.g. Pokémon Feuergrün). */
+	SDL_Thread *rgssThread = SDL_CreateThreadWithStackSize(rgssThreadFun, "rgss",
+	                                                       (size_t)16 * 1024 * 1024, &rtData);
+#else
 	SDL_Thread *rgssThread = SDL_CreateThread(rgssThreadFun, "rgss", &rtData);
+#endif
 
 	// Start events processing
 	eventThread.process(rtData);
