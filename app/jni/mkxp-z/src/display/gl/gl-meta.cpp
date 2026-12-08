@@ -1,3 +1,5 @@
+#include <cstring>
+#include <cstdint>
 /*
 ** gl-meta.cpp
 **
@@ -32,6 +34,30 @@ void subRectImageUpload(GLint srcW, GLint srcX, GLint srcY,
                         GLint dstX, GLint dstY, GLsizei dstW, GLsizei dstH,
                         SDL_Surface *src, GLenum format)
 {
+#ifdef __ANDROID__
+	/* RMXP Player: Older Mali drivers (Galaxy Tab S6 Lite) dropped uploads
+	 * that use GL_UNPACK_ROW_LENGTH/SKIP_ROWS with a huge source surface
+	 * (tilesets 30000 px tall) -> the map tiles stayed invisible. Copy the
+	 * rows into a tight buffer instead; exact, no blending involved. */
+	{
+		const int bpp = src->format->BytesPerPixel;
+		const size_t rowBytes = (size_t) dstW * bpp;
+		uint8_t *tmp = (uint8_t*) SDL_malloc(rowBytes * dstH);
+		if (tmp)
+		{
+			const uint8_t *base = (const uint8_t*) src->pixels;
+			for (GLsizei r = 0; r < dstH; ++r)
+				memcpy(tmp + r * rowBytes,
+				       base + (size_t)(srcY + r) * src->pitch + (size_t) srcX * bpp,
+				       rowBytes);
+			gl.PixelStorei(GL_UNPACK_ALIGNMENT, 1);
+			TEX::uploadSubImage(dstX, dstY, dstW, dstH, tmp, format);
+			gl.PixelStorei(GL_UNPACK_ALIGNMENT, 4);
+			SDL_free(tmp);
+			return;
+		}
+	}
+#endif
 	if (gl.unpack_subimage)
 	{
 		gl.PixelStorei(GL_UNPACK_ROW_LENGTH, srcW);
@@ -57,6 +83,9 @@ void subRectImageUpload(GLint srcW, GLint srcX, GLint srcY,
 
 void subRectImageEnd()
 {
+#ifdef __ANDROID__
+	return;
+#endif
 	if (gl.unpack_subimage)
 	{
 		gl.PixelStorei(GL_UNPACK_ROW_LENGTH, 0);

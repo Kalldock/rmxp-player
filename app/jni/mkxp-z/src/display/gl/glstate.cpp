@@ -1,3 +1,4 @@
+#include <cstdio>
 /*
 ** glstate.cpp
 **
@@ -103,4 +104,11 @@ GLState::GLState(const Config &conf) {
 
   if (conf.maxTextureSize > 0)
     caps.maxTexSize = conf.maxTextureSize;
+#ifdef __ANDROID__
+  /* RMXP Player: some mobile drivers report more than they can really
+   * allocate for the huge tileset atlas. 8192 works everywhere. */
+  else if (caps.maxTexSize > 8192)
+    caps.maxTexSize = 8192;
+  fprintf(stderr, "RMXP Player: GL max texture size %d\n", caps.maxTexSize);
+#endif
 }
