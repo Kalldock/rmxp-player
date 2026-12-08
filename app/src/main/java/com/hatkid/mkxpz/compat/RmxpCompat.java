@@ -51,6 +51,14 @@ public final class RmxpCompat
                 preload.put(f.getAbsolutePath());
         }
 
+        // 2b. Guards against crashes inside the game's own scripts
+        //     (draw_item on a window whose contents were disposed).
+        if (rgss <= 1) {
+            f = extractAsset(ctx, "patches/rmxp_fixes.rb", "patch_rmxp_fixes.rb", false);
+            if (f != null)
+                preload.put(f.getAbsolutePath());
+        }
+
         // 3. Fonts that the game ships loose in its folder (on Windows they
         //    had to be installed by hand, e.g. Feuergrün's PokemonDE.ttf) are
         //    offered to the engine through an extra search path.
